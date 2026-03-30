@@ -1,0 +1,36 @@
+# Netlify Configuration for Fusion Starter
+# This configuration enables the full-stack app to run on Netlify Functions
+
+[build]
+  command = "pnpm build"
+  publish = "dist/spa"
+  functions = "netlify/functions"
+
+# Environment variables (set these in Netlify dashboard)
+[env.production]
+  # Supabase - Required for database/auth
+  SUPABASE_URL = "https://hwglhastcmqgrvvxmaae.supabase.co"
+  SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh3Z2xoYXN0Y21xZ3J2dnhtYWFlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM3MDMzNzgsImV4cCI6MjA4OTI3OTM3OH0.AygQOrS3YAvUgbjHW_ypCMWNqH7pIY6U6NUm7Pgt_Go"
+  SUPABASE_SERVICE_ROLE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh3Z2xoYXN0Y21xZ3J2dnhtYWFlIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3MzcwMzM3OCwiZXhwIjoyMDg5Mjc5Mzc4fQ.d7Hp-2bpZqvB673ZGE09Eii-BJSo5SZfZvlVSDn5uBc"
+
+  # Twilio - Required for WhatsApp notifications
+  TWILIO_ACCOUNT_SID = "AC263af387b4c70921cf392a7b125de152"
+  TWILIO_AUTH_TOKEN = "e6a72ccccfeb9e2de21f768afd5cafa1"
+  TWILIO_WHATSAPP_NUMBER = "whatsapp:+14155238886"
+  ADMIN_WHATSAPP = "whatsapp:+212612989463"
+
+# Redirect all non-API routes to index.html (SPA routing)
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# API endpoint redirects to serverless functions
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/:splat"
+  status = 200
+
+[functions]
+  node_bundler = "esbuild"
+  external_node_modules = ["express"]
