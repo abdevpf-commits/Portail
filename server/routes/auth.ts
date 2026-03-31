@@ -181,13 +181,15 @@ export const handleGetProfile: RequestHandler = async (req, res) => {
 export const handleSavePdfQrCode: RequestHandler = async (req, res) => {
   try {
     const {
-      user_id,
       generated_id,
       pdf_url,
       qr_code_url,
     } = req.body;
 
+    console.log('💾 Saving PDF/QR code for user:', generated_id);
+
     if (!generated_id || !pdf_url || !qr_code_url) {
+      console.error('❌ Missing required fields:', { generated_id, pdf_url: !!pdf_url, qr_code_url: !!qr_code_url });
       return res.status(400).json({ error: "Missing required fields" });
     }
 
@@ -198,8 +200,11 @@ export const handleSavePdfQrCode: RequestHandler = async (req, res) => {
     } as any);
 
     if (!user) {
+      console.error('❌ User not found:', generated_id);
       return res.status(404).json({ error: "User not found" });
     }
+
+    console.log('✅ PDF/QR code saved successfully for user:', generated_id);
 
     res.json({
       success: true,
@@ -207,12 +212,15 @@ export const handleSavePdfQrCode: RequestHandler = async (req, res) => {
       user: {
         id: user.id,
         generated_id: user.generated_id,
-        pdf_url: (user as any).pdf_url,
-        qr_code_url: (user as any).qr_code_url,
+        pdf_url: (user as any).pdf_url ? "saved" : undefined,
+        qr_code_url: (user as any).qr_code_url ? "saved" : undefined,
       },
     });
   } catch (error) {
-    console.error("Error saving PDF/QR code:", error);
-    res.status(500).json({ error: "Server error" });
+    console.error("❌ Error saving PDF/QR code:", error instanceof Error ? error.message : String(error));
+    res.status(500).json({
+      error: "Server error",
+      details: error instanceof Error ? error.message : undefined
+    });
   }
 };

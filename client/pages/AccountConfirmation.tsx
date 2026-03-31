@@ -135,20 +135,26 @@ export default function AccountConfirmation() {
           console.error("Error generating QR code:", qrError);
         }
 
-        // Save PDF and QR code to Supabase
+        // Save PDF and QR code
         try {
-          await fetch("/api/auth/save-documents", {
+          const saveResponse = await fetch("/api/auth/save-documents", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              user_id: userId,
               generated_id: memberId,
               pdf_url: pdfData,
               qr_code_url: qrCodeDataUrl,
             }),
           });
+
+          if (!saveResponse.ok) {
+            const errorData = await saveResponse.json();
+            console.error("❌ Error saving documents:", errorData);
+          } else {
+            console.log("✅ Documents saved successfully");
+          }
         } catch (saveError) {
-          console.error("Error saving documents to Supabase:", saveError);
+          console.error("❌ Error saving documents:", saveError instanceof Error ? saveError.message : String(saveError));
         }
 
         // Hide PDF element after capture

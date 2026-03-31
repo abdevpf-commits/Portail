@@ -24,6 +24,8 @@ interface User {
   mother_phone?: string;
   home_phone?: string;
   additional_info?: string;
+  pdf_url?: string;
+  qr_code_url?: string;
   created_at?: string;
 }
 
