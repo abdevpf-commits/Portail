@@ -1,1 +1,25 @@
-[]
+[
+  {
+    "id": "USER_1774951474531_zdwlo5maj",
+    "generated_id": "E0001",
+    "first_name": "عدنان ",
+    "last_name": "بلخدير ",
+    "gender": "male",
+    "birth_date": "2009-11-06",
+    "user_phone": "+212675202336",
+    "password": "Azert@33",
+    "patrol_id": "1",
+    "role_id": "4",
+    "is_high_patrol": false,
+    "guardian_first_name": "ادريس ",
+    "guardian_last_name": "بلخدير ",
+    "guardian_relationship": "father",
+    "guardian_relationship_other": "",
+    "guardian_cin": "H181553 ",
+    "father_phone": "0661724956",
+    "mother_phone": "0666947166",
+    "home_phone": "0524653072",
+    "additional_info": "---",
+    "created_at": "2026-03-31T10:04:34.531Z"
+  }
+]
