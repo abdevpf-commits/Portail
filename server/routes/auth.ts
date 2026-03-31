@@ -85,10 +85,12 @@ export const handleRegister: RequestHandler = async (req, res) => {
  * Validates first_name, last_name, generated_id, and password against PostgreSQL users table
  */
 export const handleLogin: RequestHandler = async (req, res) => {
+  const startTime = Date.now();
+
   try {
     const { first_name, last_name, generated_id, password } = req.body;
 
-    console.log('🔐 Login attempt:', { first_name, last_name, generated_id, password });
+    console.log('🔐 Login attempt:', { first_name, last_name, generated_id });
 
     // Validate required fields
     if (!first_name || !last_name || !generated_id || !password) {
@@ -100,11 +102,19 @@ export const handleLogin: RequestHandler = async (req, res) => {
     // Query users table to find user with matching first_name, last_name and generated_id
     console.log('🔍 Searching for user with:', { first_name, last_name, generated_id });
 
-    const user = await queryOne(
-      `SELECT * FROM users
-       WHERE first_name = $1 AND last_name = $2 AND generated_id = $3`,
-      [first_name, last_name, generated_id]
+    // Set a timeout for the database query
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('Database query timeout (10s)')), 10000)
     );
+
+    const user = await Promise.race([
+      queryOne(
+        `SELECT * FROM users
+         WHERE first_name = $1 AND last_name = $2 AND generated_id = $3`,
+        [first_name, last_name, generated_id]
+      ),
+      timeoutPromise
+    ]);
 
     console.log('📊 Query result:', user ? 'User found' : 'User NOT found');
 
@@ -124,6 +134,9 @@ export const handleLogin: RequestHandler = async (req, res) => {
       });
     }
 
+    const duration = Date.now() - startTime;
+    console.log(`✅ Login successful for ${first_name} ${last_name} (${duration}ms)`);
+
     // Return user data on successful login
     res.json({
       id: user.id,
@@ -134,8 +147,15 @@ export const handleLogin: RequestHandler = async (req, res) => {
       gender: user.gender,
     });
   } catch (error) {
-    console.error("Error logging in:", error);
-    res.status(500).json({ error: "Server error" });
+    const duration = Date.now() - startTime;
+    console.error("❌ Login error:", {
+      error: error instanceof Error ? error.message : String(error),
+      duration: `${duration}ms`
+    });
+    res.status(500).json({
+      error: "حدث خطأ في الخادم. حاول مجددا",
+      details: error instanceof Error ? error.message : undefined
+    });
   }
 };
 
