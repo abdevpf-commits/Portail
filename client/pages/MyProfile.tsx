@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/context/AuthContext";
 import Layout from "@/components/Layout";
-import { supabase } from "../lib/supabase";
 
 interface MemberProfile {
   id: string;
@@ -40,55 +39,80 @@ export default function MyProfile() {
   useEffect(() => {
     const fetchProfile = async () => {
       try {
-        if (!user?.id) {
-          // Essayer de récupérer par generated_id si id n'existe pas
-          const generatedId = user?.generated_id;
-          if (!generatedId) {
-            setError("Utilisateur non authentifié");
-            setLoading(false);
-            return;
-          }
-
-          const { data, error: supabaseError } = await supabase
-            .from("users")
-            .select("*")
-            .eq("generated_id", generatedId)
-            .single();
-
-          if (supabaseError) {
-            console.error("Erreur Supabase:", supabaseError);
-            setError("Impossible de charger les données");
-            return;
-          }
-
-          setProfile(data as MemberProfile);
+        if (!user?.generated_id) {
+          setError("Utilisateur non authentifié");
+          setLoading(false);
           return;
         }
 
-        // Récupérer le profil complet depuis la table users
-        const { data, error: supabaseError } = await supabase
-          .from("users")
-          .select("*")
-          .eq("id", user.id)
-          .single();
+        // Récupérer le profil depuis l'API locale
+        const response = await fetch(`/api/auth/profile?generated_id=${user.generated_id}`);
 
-        if (supabaseError) {
-          console.error("Erreur Supabase:", supabaseError);
+        if (!response.ok) {
+          console.error("❌ Erreur lors de la récupération du profil:", response.statusText);
           setError("Impossible de charger les données");
+          setLoading(false);
           return;
         }
 
-        setProfile(data as MemberProfile);
+        const data = await response.json();
+
+        // Calculer l'âge à partir de la date de naissance
+        let age = 0;
+        if (data.birth_date) {
+          const birthDate = new Date(data.birth_date);
+          const today = new Date();
+          age = today.getFullYear() - birthDate.getFullYear();
+          const monthDiff = today.getMonth() - birthDate.getMonth();
+          if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+            age--;
+          }
+        }
+
+        // Transformer les données pour correspondre à MemberProfile
+        const profile: MemberProfile = {
+          id: data.id,
+          generated_id: data.generated_id,
+          first_name: data.first_name,
+          last_name: data.last_name,
+          birth_date: data.birth_date || "",
+          age: age,
+          gender: data.gender || "",
+          patrol_name: "دورية", // Valeur par défaut
+          role_name: "عضو", // Valeur par défaut
+          is_high_patrol: data.is_high_patrol || false,
+          user_phone: data.user_phone || "",
+          guardian_first_name: data.guardian_first_name || "",
+          guardian_last_name: data.guardian_last_name || "",
+          guardian_relationship: data.guardian_relationship || "",
+          guardian_cin: data.guardian_cin || "",
+          father_phone: data.father_phone || "",
+          mother_phone: data.mother_phone || "",
+          home_phone: data.home_phone || "",
+          additional_info: data.additional_info || "",
+          pdf_url: data.pdf_url || "",
+          qr_code_url: data.qr_code_url || "",
+          documents_generated_at: data.documents_generated_at || "",
+          created_at: data.created_at || "",
+          updated_at: data.updated_at || "",
+        };
+
+        setProfile(profile);
       } catch (err) {
-        console.error("Erreur:", err);
+        console.error("❌ Erreur:", err);
         setError("Erreur lors du chargement");
       } finally {
         setLoading(false);
       }
     };
 
-    fetchProfile();
-  }, [user]);
+    if (user?.generated_id) {
+      fetchProfile();
+    } else {
+      setError("Utilisateur non authentifié");
+      setLoading(false);
+    }
+  }, [user?.generated_id]);
 
   if (loading) {
     return (
