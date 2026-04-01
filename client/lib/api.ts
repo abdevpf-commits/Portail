@@ -68,13 +68,15 @@ export async function fetchReports(): Promise<Report[]> {
       .order('created_at', { ascending: false });
 
     if (error) {
-      console.error('Error fetching reports:', error);
+      const errorMsg = error instanceof Error ? error.message : JSON.stringify(error);
+      console.error('❌ Error fetching reports:', errorMsg);
       return [];
     }
 
     return data as Report[];
   } catch (error) {
-    console.error('Error fetching reports:', error);
+    const errorMsg = error instanceof Error ? error.message : JSON.stringify(error);
+    console.error('❌ Error fetching reports:', errorMsg);
     return [];
   }
 }
@@ -91,13 +93,15 @@ export async function fetchReportById(id: string): Promise<Report | null> {
       .single();
 
     if (error) {
-      console.error('Error fetching report:', error);
+      const errorMsg = error instanceof Error ? error.message : JSON.stringify(error);
+      console.error('❌ Error fetching report:', errorMsg);
       return null;
     }
 
     return data as Report;
   } catch (error) {
-    console.error('Error fetching report:', error);
+    const errorMsg = error instanceof Error ? error.message : JSON.stringify(error);
+    console.error('❌ Error fetching report:', errorMsg);
     return null;
   }
 }
@@ -114,13 +118,15 @@ export async function fetchReportsByCategory(category: string): Promise<Report[]
       .order('created_at', { ascending: false });
 
     if (error) {
-      console.error('Error fetching reports by category:', error);
+      const errorMsg = error instanceof Error ? error.message : JSON.stringify(error);
+      console.error('❌ Error fetching reports by category:', errorMsg);
       return [];
     }
 
     return data as Report[];
   } catch (error) {
-    console.error('Error fetching reports by category:', error);
+    const errorMsg = error instanceof Error ? error.message : JSON.stringify(error);
+    console.error('❌ Error fetching reports by category:', errorMsg);
     return [];
   }
 }
@@ -136,13 +142,15 @@ export async function fetchReportsSummary(): Promise<Report[]> {
       .order('created_at', { ascending: false });
 
     if (error) {
-      console.error('Error fetching reports summary:', error);
+      const errorMsg = error instanceof Error ? error.message : JSON.stringify(error);
+      console.error('❌ Error fetching reports summary:', errorMsg);
       return [];
     }
 
     return data as Report[];
   } catch (error) {
-    console.error('Error fetching reports summary:', error);
+    const errorMsg = error instanceof Error ? error.message : JSON.stringify(error);
+    console.error('❌ Error fetching reports summary:', errorMsg);
     return [];
   }
 }
@@ -162,13 +170,15 @@ export async function fetchSessions(): Promise<Session[]> {
       .order('date_time', { ascending: false });
 
     if (error) {
-      console.error('Error fetching sessions:', error);
+      const errorMsg = error instanceof Error ? error.message : JSON.stringify(error);
+      console.error('❌ Error fetching sessions:', errorMsg);
       return [];
     }
 
     return data as Session[];
   } catch (error) {
-    console.error('Error fetching sessions:', error);
+    const errorMsg = error instanceof Error ? error.message : JSON.stringify(error);
+    console.error('❌ Error fetching sessions:', errorMsg);
     return [];
   }
 }
@@ -253,13 +263,15 @@ export async function fetchMembers(): Promise<Member[]> {
       .order('first_name', { ascending: true });
 
     if (error) {
-      console.error('Error fetching members:', error);
+      const errorMsg = error instanceof Error ? error.message : JSON.stringify(error);
+      console.error('❌ Error fetching members:', errorMsg);
       return [];
     }
 
     return data as Member[];
   } catch (error) {
-    console.error('Error fetching members:', error);
+    const errorMsg = error instanceof Error ? error.message : JSON.stringify(error);
+    console.error('❌ Error fetching members:', errorMsg);
     return [];
   }
 }
