@@ -158,19 +158,41 @@ export const handleGetProfile: RequestHandler = async (req, res) => {
     const user = userStore.findUserById(generated_id);
 
     if (!user) {
+      console.log("❌ User not found:", generated_id);
       return res.status(404).json({ error: "User not found" });
     }
 
+    console.log("✅ Profile retrieved:", user.generated_id);
+
+    // Return all user data
     res.json({
       id: user.id,
       generated_id: user.generated_id,
       first_name: user.first_name,
       last_name: user.last_name,
-      user_phone: user.user_phone,
-      gender: user.gender,
+      birth_date: user.birth_date || "",
+      gender: user.gender || "",
+      user_phone: user.user_phone || "",
+      patrol_id: user.patrol_id || "",
+      role_id: user.role_id || "",
+      is_high_patrol: user.is_high_patrol || false,
+      guardian_first_name: user.guardian_first_name || "",
+      guardian_last_name: user.guardian_last_name || "",
+      guardian_relationship: user.guardian_relationship || "",
+      guardian_relationship_other: user.guardian_relationship_other || "",
+      guardian_cin: user.guardian_cin || "",
+      father_phone: user.father_phone || "",
+      mother_phone: user.mother_phone || "",
+      home_phone: user.home_phone || "",
+      additional_info: user.additional_info || "",
+      pdf_url: (user as any).pdf_url || "",
+      qr_code_url: (user as any).qr_code_url || "",
+      documents_generated_at: "",
+      created_at: user.created_at || "",
+      updated_at: "",
     });
   } catch (error) {
-    console.error("Error getting profile:", error);
+    console.error("❌ Error getting profile:", error instanceof Error ? error.message : String(error));
     res.status(500).json({ error: "Server error" });
   }
 };
