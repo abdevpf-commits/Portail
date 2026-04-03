@@ -46,6 +46,17 @@ export const PdfDocument = React.forwardRef<HTMLDivElement, PdfDocumentProps>(
       day: "numeric",
     });
 
+    // Calculate age from birthDate
+    let age = 0;
+    if (birthDate) {
+      const birthDateObj = new Date(birthDate);
+      age = today.getFullYear() - birthDateObj.getFullYear();
+      const monthDiff = today.getMonth() - birthDateObj.getMonth();
+      if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDateObj.getDate())) {
+        age--;
+      }
+    }
+
     // QR code data - compact but complete
     const qrData = [
       `${firstName} ${lastName}`,
@@ -70,7 +81,8 @@ export const PdfDocument = React.forwardRef<HTMLDivElement, PdfDocumentProps>(
           lineHeight: "1.6",
           color: "#000000",
           backgroundColor: "#ffffff",
-          // Use only HEX colors - NO oklch, oklab, or css functions
+          minHeight: "1123px",
+          minWidth: "794px",
         }}
       >
         {/* Header */}
