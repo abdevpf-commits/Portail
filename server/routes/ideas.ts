@@ -47,18 +47,18 @@ export const handleSendIdeaNotification: RequestHandler = async (req, res) => {
       });
     }
 
-    // Composer le message WhatsApp
+    // Composer le message WhatsApp (sans emojis pour éviter les problèmes d'encodage)
     const message = `
-💡 *NOUVELLE IDÉE REÇUE* 💡
+*NOUVELLE IDÉE REÇUE*
 
-📌 *Titre:* ${ideaTitle}
+*Titre:* ${ideaTitle}
 
-📝 *Description:*
+*Description:*
 ${ideaDescription}
 
-👤 *Auteur:* ${authorName || "Anonyme"}
+*Auteur:* ${authorName || "Anonyme"}
 
-⏰ *Date/Heure:* ${new Date().toLocaleString("fr-MA")}
+*Date/Heure:* ${new Date().toLocaleString("fr-MA")}
     `.trim();
 
     // Envoyer via Twilio REST API
@@ -81,13 +81,31 @@ ${ideaDescription}
     );
 
     if (!response.ok) {
-      const error = await response.text();
-      console.error("Twilio error:", error);
-      return res.status(500).json({ error: "Failed to send WhatsApp message" });
+      const errorText = await response.text();
+      console.error("❌ Twilio API Error:", {
+        status: response.status,
+        statusText: response.statusText,
+        body: errorText,
+        message: message.substring(0, 100),
+      });
+
+      // Log more details for debugging
+      try {
+        const errorData = JSON.parse(errorText);
+        console.error("Twilio Error Details:", errorData);
+      } catch (e) {
+        console.error("Raw error response:", errorText);
+      }
+
+      return res.status(200).json({
+        success: false,
+        message: "Notification WhatsApp non envoyée (Twilio indisponible)",
+        error: "Failed to send WhatsApp message"
+      });
     }
 
     const data = await response.json();
-    console.log(`✓ Message Twilio envoyé: ${(data as any).sid}`);
+    console.log(`✅ Message Twilio envoyé avec succès: ${(data as any).sid}`);
 
     res.json({
       success: true,
@@ -95,10 +113,13 @@ ${ideaDescription}
       messageSid: (data as any).sid,
     });
   } catch (error) {
-    console.error("Erreur lors de l'envoi Twilio:", error);
-    res.status(500).json({
-      error: "Erreur lors de l'envoi de la notification",
-      details: error instanceof Error ? error.message : "Unknown error",
+    const errorMsg = error instanceof Error ? error.message : String(error);
+    console.error("❌ Erreur lors de l'envoi Twilio:", errorMsg);
+    res.status(200).json({
+      success: false,
+      message: "Idée reçue mais notification non envoyée",
+      error: "Erreur lors de l'envoi de la notification WhatsApp",
+      details: errorMsg,
     });
   }
 };
