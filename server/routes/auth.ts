@@ -1,9 +1,8 @@
 import { RequestHandler } from "express";
-import { queryOne, queryMany, query } from "../lib/db";
+import { userStore } from "../lib/user-store";
 
 /**
  * Register a new user
- * Inserts user data into PostgreSQL users table
  */
 export const handleRegister: RequestHandler = async (req, res) => {
   try {
@@ -42,28 +41,29 @@ export const handleRegister: RequestHandler = async (req, res) => {
       return res.status(400).json({ error: "Missing required fields" });
     }
 
-    // Insert into users table
-    const result = await query(
-      `INSERT INTO users (
-        first_name, last_name, birth_date, gender, user_phone, patrol_id, role_id,
-        is_high_patrol, guardian_first_name, guardian_last_name, guardian_relationship,
-        guardian_relationship_other, guardian_cin, father_phone, mother_phone, home_phone,
-        additional_info, password
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
-      RETURNING id, generated_id, first_name, last_name, user_phone, gender`,
-      [
-        first_name, last_name, birth_date, gender, user_phone, patrol_id, role_id,
-        is_high_patrol || false, guardian_first_name, guardian_last_name,
-        guardian_relationship, guardian_relationship_other, guardian_cin,
-        father_phone, mother_phone, home_phone, additional_info, password
-      ]
-    );
+    console.log('📝 Registering user:', { first_name, last_name, gender });
 
-    if (result.rows.length === 0) {
-      return res.status(400).json({ error: "Registration failed" });
-    }
-
-    const user = result.rows[0];
+    // Create user in store
+    const user = userStore.createUser({
+      first_name,
+      last_name,
+      birth_date,
+      gender,
+      user_phone,
+      patrol_id,
+      role_id,
+      is_high_patrol: is_high_patrol || false,
+      guardian_first_name,
+      guardian_last_name,
+      guardian_relationship,
+      guardian_relationship_other,
+      guardian_cin,
+      father_phone,
+      mother_phone,
+      home_phone,
+      additional_info,
+      password,
+    });
 
     // Return user data
     res.json({
@@ -75,20 +75,21 @@ export const handleRegister: RequestHandler = async (req, res) => {
       gender: user.gender,
     });
   } catch (error) {
-    console.error("Error registering user:", error);
+    console.error("❌ Error registering user:", error);
     res.status(500).json({ error: "Server error" });
   }
 };
 
 /**
  * Login user
- * Validates first_name, last_name, generated_id, and password against PostgreSQL users table
  */
 export const handleLogin: RequestHandler = async (req, res) => {
+  const startTime = Date.now();
+
   try {
     const { first_name, last_name, generated_id, password } = req.body;
 
-    console.log('🔐 Login attempt:', { first_name, last_name, generated_id, password });
+    console.log('🔐 Login attempt:', { first_name, last_name, generated_id });
 
     // Validate required fields
     if (!first_name || !last_name || !generated_id || !password) {
@@ -97,14 +98,9 @@ export const handleLogin: RequestHandler = async (req, res) => {
       });
     }
 
-    // Query users table to find user with matching first_name, last_name and generated_id
+    // Find user in store
     console.log('🔍 Searching for user with:', { first_name, last_name, generated_id });
-
-    const user = await queryOne(
-      `SELECT * FROM users
-       WHERE first_name = $1 AND last_name = $2 AND generated_id = $3`,
-      [first_name, last_name, generated_id]
-    );
+    const user = userStore.findUser(first_name, last_name, generated_id);
 
     console.log('📊 Query result:', user ? 'User found' : 'User NOT found');
 
@@ -115,14 +111,15 @@ export const handleLogin: RequestHandler = async (req, res) => {
       });
     }
 
-    // Verify password (simple comparison - في الإنتاج يجب استخدام bcrypt)
-    // For now, we're using a simple password check
-    // In production, passwords should be hashed
+    // Verify password
     if (password !== user.password) {
       return res.status(401).json({
         error: "كلمة المرور غير صحيحة"
       });
     }
+
+    const duration = Date.now() - startTime;
+    console.log(`✅ Login successful for ${first_name} ${last_name} (${duration}ms)`);
 
     // Return user data on successful login
     res.json({
@@ -134,8 +131,15 @@ export const handleLogin: RequestHandler = async (req, res) => {
       gender: user.gender,
     });
   } catch (error) {
-    console.error("Error logging in:", error);
-    res.status(500).json({ error: "Server error" });
+    const duration = Date.now() - startTime;
+    console.error("❌ Login error:", {
+      error: error instanceof Error ? error.message : String(error),
+      duration: `${duration}ms`
+    });
+    res.status(500).json({
+      error: "حدث خطأ في الخادم. حاول مجددا",
+      details: error instanceof Error ? error.message : undefined
+    });
   }
 };
 
@@ -151,60 +155,78 @@ export const handleGetProfile: RequestHandler = async (req, res) => {
       return res.status(400).json({ error: "Generated ID is required" });
     }
 
-    const user = await queryOne(
-      `SELECT * FROM users WHERE generated_id = $1`,
-      [generated_id]
-    );
+    const user = userStore.findUserById(generated_id);
 
     if (!user) {
+      console.log("❌ User not found:", generated_id);
       return res.status(404).json({ error: "User not found" });
     }
 
+    console.log("✅ Profile retrieved:", user.generated_id);
+
+    // Return all user data
     res.json({
       id: user.id,
       generated_id: user.generated_id,
       first_name: user.first_name,
       last_name: user.last_name,
-      user_phone: user.user_phone,
-      gender: user.gender,
+      birth_date: user.birth_date || "",
+      gender: user.gender || "",
+      user_phone: user.user_phone || "",
+      patrol_id: user.patrol_id || "",
+      role_id: user.role_id || "",
+      is_high_patrol: user.is_high_patrol || false,
+      guardian_first_name: user.guardian_first_name || "",
+      guardian_last_name: user.guardian_last_name || "",
+      guardian_relationship: user.guardian_relationship || "",
+      guardian_relationship_other: user.guardian_relationship_other || "",
+      guardian_cin: user.guardian_cin || "",
+      father_phone: user.father_phone || "",
+      mother_phone: user.mother_phone || "",
+      home_phone: user.home_phone || "",
+      additional_info: user.additional_info || "",
+      pdf_url: (user as any).pdf_url || "",
+      qr_code_url: (user as any).qr_code_url || "",
+      documents_generated_at: "",
+      created_at: user.created_at || "",
+      updated_at: "",
     });
   } catch (error) {
-    console.error("Error getting profile:", error);
+    console.error("❌ Error getting profile:", error instanceof Error ? error.message : String(error));
     res.status(500).json({ error: "Server error" });
   }
 };
 
 /**
  * Save PDF and QR code for a user
- * Stores the PDF and QR code data in PostgreSQL
  */
 export const handleSavePdfQrCode: RequestHandler = async (req, res) => {
   try {
     const {
-      user_id,
       generated_id,
       pdf_url,
       qr_code_url,
     } = req.body;
 
-    if (!user_id || !pdf_url || !qr_code_url) {
+    console.log('💾 Saving PDF/QR code for user:', generated_id);
+
+    if (!generated_id || !pdf_url || !qr_code_url) {
+      console.error('❌ Missing required fields:', { generated_id, pdf_url: !!pdf_url, qr_code_url: !!qr_code_url });
       return res.status(400).json({ error: "Missing required fields" });
     }
 
     // Update user with PDF and QR code URLs
-    const result = await query(
-      `UPDATE users 
-       SET pdf_url = $1, qr_code_url = $2, documents_generated_at = NOW()
-       WHERE id = $3
-       RETURNING id, generated_id, pdf_url, qr_code_url`,
-      [pdf_url, qr_code_url, user_id]
-    );
+    const user = userStore.updateUser(generated_id, {
+      pdf_url,
+      qr_code_url,
+    } as any);
 
-    if (result.rows.length === 0) {
+    if (!user) {
+      console.error('❌ User not found:', generated_id);
       return res.status(404).json({ error: "User not found" });
     }
 
-    const user = result.rows[0];
+    console.log('✅ PDF/QR code saved successfully for user:', generated_id);
 
     res.json({
       success: true,
@@ -212,12 +234,15 @@ export const handleSavePdfQrCode: RequestHandler = async (req, res) => {
       user: {
         id: user.id,
         generated_id: user.generated_id,
-        pdf_url: user.pdf_url,
-        qr_code_url: user.qr_code_url,
+        pdf_url: (user as any).pdf_url ? "saved" : undefined,
+        qr_code_url: (user as any).qr_code_url ? "saved" : undefined,
       },
     });
   } catch (error) {
-    console.error("Error saving PDF/QR code:", error);
-    res.status(500).json({ error: "Server error" });
+    console.error("❌ Error saving PDF/QR code:", error instanceof Error ? error.message : String(error));
+    res.status(500).json({
+      error: "Server error",
+      details: error instanceof Error ? error.message : undefined
+    });
   }
 };

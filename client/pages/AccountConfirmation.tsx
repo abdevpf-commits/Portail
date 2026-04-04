@@ -76,13 +76,14 @@ export default function AccountConfirmation() {
       // Capture the PDF document with html2canvas
       if (pdfRef.current) {
         const canvas = await html2canvas(pdfRef.current, {
-          scale: 2,
+          scale: 3,
           logging: false,
           useCORS: true,
           backgroundColor: "#ffffff",
           windowWidth: 794, // A4 width in pixels at 96 DPI
           windowHeight: 1123, // A4 height in pixels at 96 DPI
           imageTimeout: 0,
+          allowTaint: true,
         });
 
         // Generate PDF from captured image
@@ -91,11 +92,12 @@ export default function AccountConfirmation() {
           orientation: "portrait",
         });
 
-        const imgData = canvas.toDataURL("image/png");
+        const imgData = canvas.toDataURL("image/jpeg", 0.95);
         const pageWidth = doc.internal.pageSize.getWidth();
         const pageHeight = doc.internal.pageSize.getHeight();
 
-        doc.addImage(imgData, "PNG", 0, 0, pageWidth, pageHeight);
+        // Add image to PDF with proper dimensions
+        doc.addImage(imgData, "JPEG", 0, 0, pageWidth, pageHeight);
 
         // Get PDF as data URL
         const pdfData = doc.output("dataurlstring");
@@ -122,32 +124,40 @@ export default function AccountConfirmation() {
           qrCodeDataUrl = await QRCode.toDataURL(qrValue, {
             errorCorrectionLevel: "H",
             type: "image/png",
-            width: 250,
-            margin: 2,
+            width: 300,
+            margin: 3,
             color: {
               dark: "#000000",
               light: "#FFFFFF",
             },
+            scale: 10,
           });
+          console.log("✅ QR code generated successfully");
           setQrCode(qrCodeDataUrl);
         } catch (qrError) {
-          console.error("Error generating QR code:", qrError);
+          console.error("❌ Error generating QR code:", qrError);
         }
 
-        // Save PDF and QR code to Supabase
+        // Save PDF and QR code
         try {
-          await fetch("/api/auth/save-documents", {
+          const saveResponse = await fetch("/api/auth/save-documents", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              user_id: userId,
               generated_id: memberId,
               pdf_url: pdfData,
               qr_code_url: qrCodeDataUrl,
             }),
           });
+
+          if (!saveResponse.ok) {
+            const errorData = await saveResponse.json();
+            console.error("❌ Error saving documents:", errorData);
+          } else {
+            console.log("✅ Documents saved successfully");
+          }
         } catch (saveError) {
-          console.error("Error saving documents to Supabase:", saveError);
+          console.error("❌ Error saving documents:", saveError instanceof Error ? saveError.message : String(saveError));
         }
 
         // Hide PDF element after capture
@@ -174,8 +184,14 @@ export default function AccountConfirmation() {
     <div className="min-h-screen bg-gradient-to-b from-white via-blue-50 to-purple-50" dir="rtl">
       <Header />
 
-      {/* Hidden PDF Document for capture */}
-      <div style={{ display: "none" }}>
+      {/* Hidden PDF Document for capture - keep visible position for html2canvas */}
+      <div style={{
+        position: "absolute",
+        left: "-9999px",
+        width: "794px",
+        top: 0,
+        visibility: "hidden"
+      }}>
         <PdfDocument
           ref={pdfRef}
           firstName={registrationData.firstName || ""}
@@ -189,10 +205,14 @@ export default function AccountConfirmation() {
           role={registrationData.role}
           guardianFirstName={registrationData.guardianFirstName}
           guardianLastName={registrationData.guardianLastName}
-          guardianPhone={registrationData.guardianPhone}
+          guardianPhone={registrationData.guardianPhone || registrationData.fatherPhone || ""}
           homePhone={registrationData.homePhone}
           guardianRelationship={registrationData.guardianRelationship}
-          additionalPhones={["+212 675-202336", "+212 646-610766"]}
+          additionalPhones={[
+            registrationData.fatherPhone,
+            registrationData.motherPhone,
+            registrationData.homePhone
+          ].filter(Boolean) as string[]}
         />
       </div>
 

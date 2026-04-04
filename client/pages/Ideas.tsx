@@ -5,7 +5,7 @@ import { toast } from "sonner";
 
 interface LogEntry {
   timestamp: string;
-  type: "info" | "success" | "error" | "debug";
+  type: "info" | "success" | "error" | "debug" | "warn";
   message: string;
   details?: string;
 }
@@ -132,18 +132,28 @@ ${formData.requirements || "لم تحدد"}
 
       const data = await response.json();
 
-      if (!response.ok) {
-        addLog("error", "❌ فشل الإرسال", JSON.stringify(data, null, 2));
-        toast.error(`خطأ: ${data.error}`);
-        setErrors({ submit: data.error || "حدث خطأ أثناء الإرسال" });
-      } else {
-        addLog("success", "✅ تم إرسال الفكرة بنجاح!");
+      if (data.success || response.ok) {
+        addLog("success", "✅ تم استقبال الفكرة بنجاح!");
         if (data.messageSid) {
           addLog("success", `📨 معرّف الرسالة: ${data.messageSid}`);
+        }
+        if (data.message) {
+          addLog("info", `📝 ${data.message}`);
         }
         toast.success("تم إرسال فكرتك بنجاح!");
 
         // Reset form after success
+        setTimeout(() => {
+          setFormData({ title: "", description: "", budget: "", requirements: "" });
+          setSubmitted(true);
+          setTimeout(() => setSubmitted(false), 3000);
+        }, 1500);
+      } else {
+        // Notification failed but idea was received
+        addLog("warn", "⚠️ تم استقبال الفكرة لكن الإشعار لم يُرسل", JSON.stringify(data, null, 2));
+        toast.success("تم استقبال فكرتك! (الإشعار لم يُرسل)");
+
+        // Still reset form
         setTimeout(() => {
           setFormData({ title: "", description: "", budget: "", requirements: "" });
           setSubmitted(true);

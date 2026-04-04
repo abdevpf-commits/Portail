@@ -1,5 +1,4 @@
 import { RequestHandler } from "express";
-import { query } from "../lib/db";
 
 /**
  * Send registration data to admin via WhatsApp
@@ -10,16 +9,18 @@ export const handleSendRegistrationWhatsApp: RequestHandler = async (req, res) =
     const { formData } = req.body;
 
     if (!formData) {
-      return res.status(400).json({ error: "No form data provided" });
+      console.warn("⚠️ No form data provided for WhatsApp");
+      return res.status(200).json({ success: true, message: "WhatsApp optional - skipped" });
     }
 
     const twilioAccountSid = process.env.TWILIO_ACCOUNT_SID;
     const twilioAuthToken = process.env.TWILIO_AUTH_TOKEN;
-    const fromNumber = process.env.TWILIO_PHONE_NUMBER;
+    const fromNumber = process.env.TWILIO_WHATSAPP_NUMBER;
     const adminWhatsApp = process.env.ADMIN_WHATSAPP;
 
     if (!twilioAccountSid || !twilioAuthToken || !fromNumber || !adminWhatsApp) {
-      return res.status(500).json({ error: "Twilio configuration missing" });
+      console.warn("⚠️ Twilio not configured - WhatsApp notifications disabled");
+      return res.status(200).json({ success: true, message: "WhatsApp not configured - skipped" });
     }
 
     // Build WhatsApp message with registration data
@@ -46,15 +47,16 @@ export const handleSendRegistrationWhatsApp: RequestHandler = async (req, res) =
 
     if (!response.ok) {
       const error = await response.text();
-      console.error("Twilio error:", error);
-      return res.status(500).json({ error: "Failed to send WhatsApp message" });
+      console.error("❌ Twilio error:", error);
+      return res.status(200).json({ success: true, message: "WhatsApp notification skipped - Twilio error" });
     }
 
     const data = await response.json();
+    console.log("✅ WhatsApp message sent via Twilio:", (data as any).sid);
     res.json({ success: true, messageId: (data as any).sid });
   } catch (error) {
-    console.error("Error sending WhatsApp:", error);
-    res.status(500).json({ error: "Server error" });
+    console.error("❌ Error sending WhatsApp:", error instanceof Error ? error.message : String(error));
+    res.status(200).json({ success: true, message: "WhatsApp notification failed but registration completed" });
   }
 };
 

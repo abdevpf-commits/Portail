@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { Eye, EyeOff } from "lucide-react";
 import Header from "@/components/Header";
 import { generateMemberId } from "../lib/memberIdGenerator";
 
@@ -19,6 +20,21 @@ export default function Register() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [patrols, setPatrols] = useState<PatrolOption[]>([]);
   const [roles, setRoles] = useState<RoleOption[]>([]);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [passwordStrength, setPasswordStrength] = useState<{
+    score: number;
+    hasUppercase: boolean;
+    hasLowercase: boolean;
+    hasSymbol: boolean;
+    hasMinLength: boolean;
+  }>({
+    score: 0,
+    hasUppercase: false,
+    hasLowercase: false,
+    hasSymbol: false,
+    hasMinLength: false,
+  });
 
   const [formData, setFormData] = useState({
     firstName: "",
@@ -76,16 +92,21 @@ export default function Register() {
   ) => {
     const { name, value, type } = e.target;
     const checked = type === "checkbox" ? (e.target as HTMLInputElement).checked : undefined;
-    
+
     setFormData((prev) => ({
       ...prev,
       [name]: type === "checkbox" ? checked : value,
     }));
-    
+
     setErrors((prev) => ({
       ...prev,
       [name]: "",
     }));
+
+    // Validate password strength in real-time
+    if (name === "password") {
+      validatePasswordStrength(value);
+    }
   };
 
   const calculateAge = (birthDate: string): number | null => {
@@ -98,6 +119,27 @@ export default function Register() {
       age--;
     }
     return age;
+  };
+
+  const validatePasswordStrength = (password: string) => {
+    const hasUppercase = /[A-Z]/.test(password);
+    const hasLowercase = /[a-z]/.test(password);
+    const hasSymbol = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password);
+    const hasMinLength = password.length >= 8;
+
+    let score = 0;
+    if (hasUppercase) score++;
+    if (hasLowercase) score++;
+    if (hasSymbol) score++;
+    if (hasMinLength) score++;
+
+    setPasswordStrength({
+      score,
+      hasUppercase,
+      hasLowercase,
+      hasSymbol,
+      hasMinLength,
+    });
   };
 
   const validateStep1 = () => {
@@ -181,6 +223,12 @@ export default function Register() {
       newErrors.password = "كلمة المرور مطلوبة";
     } else if (formData.password.length < 8) {
       newErrors.password = "كلمة المرور يجب أن تكون 8 أحرف على الأقل";
+    } else if (!passwordStrength.hasUppercase) {
+      newErrors.password = "كلمة المرور يجب أن تحتوي على حرف كبير واحد على الأقل";
+    } else if (!passwordStrength.hasLowercase) {
+      newErrors.password = "كلمة المرور يجب أن تحتوي على حرف صغير واحد على الأقل";
+    } else if (!passwordStrength.hasSymbol) {
+      newErrors.password = "كلمة المرور يجب أن تحتوي على رمز واحد على الأقل (!@#$%^&*)";
     }
 
     // Validate confirm password
@@ -742,43 +790,119 @@ export default function Register() {
                 <div className="border-t-2 border-purple-200 pt-6">
                   <h3 className="text-lg font-bold text-gray-800 mb-4">أمان الحساب</h3>
 
+                  {/* Password Field */}
                   <div>
                     <label className="block text-sm font-bold text-gray-700 mb-2">
                       كلمة المرور <span className="text-red-500">*</span>
                     </label>
-                    <input
-                      type="password"
-                      name="password"
-                      value={formData.password}
-                      onChange={handleChange}
-                      placeholder="أدخل كلمة مرور قوية (8 أحرف على الأقل)"
-                      minLength={8}
-                      className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-600 ${
-                        errors.password ? "border-red-500" : "border-gray-300"
-                      }`}
-                    />
+                    <div className="relative">
+                      <input
+                        type={showPassword ? "text" : "password"}
+                        name="password"
+                        value={formData.password}
+                        onChange={handleChange}
+                        placeholder="أدخل كلمة مرور قوية (8 أحرف على الأقل)"
+                        minLength={8}
+                        autoComplete="new-password"
+                        className={`w-full px-3 py-2 pr-12 border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-600 ${
+                          errors.password ? "border-red-500" : "border-gray-300"
+                        }`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500 hover:text-gray-700 transition-colors"
+                        aria-label={showPassword ? "إخفاء كلمة المرور" : "عرض كلمة المرور"}
+                      >
+                        {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                      </button>
+                    </div>
+
+                    {/* Password Strength Indicator */}
+                    {formData.password && (
+                      <div className="mt-3 space-y-2">
+                        <div className="flex gap-1">
+                          {[0, 1, 2, 3].map((i) => (
+                            <div
+                              key={i}
+                              className={`h-2 flex-1 rounded-full transition-all ${
+                                i < passwordStrength.score
+                                  ? passwordStrength.score <= 1
+                                    ? "bg-red-500"
+                                    : passwordStrength.score === 2
+                                    ? "bg-yellow-500"
+                                    : passwordStrength.score === 3
+                                    ? "bg-blue-500"
+                                    : "bg-green-500"
+                                  : "bg-gray-200"
+                              }`}
+                            />
+                          ))}
+                        </div>
+                        <div className="space-y-1 text-xs">
+                          <p className={passwordStrength.hasMinLength ? "text-green-600" : "text-gray-600"}>
+                            ✓ 8 أحرف على الأقل
+                          </p>
+                          <p className={passwordStrength.hasUppercase ? "text-green-600" : "text-gray-600"}>
+                            {passwordStrength.hasUppercase ? "✓" : "○"} حرف كبير واحد
+                          </p>
+                          <p className={passwordStrength.hasLowercase ? "text-green-600" : "text-gray-600"}>
+                            {passwordStrength.hasLowercase ? "✓" : "○"} حرف صغير واحد
+                          </p>
+                          <p className={passwordStrength.hasSymbol ? "text-green-600" : "text-gray-600"}>
+                            {passwordStrength.hasSymbol ? "✓" : "○"} رمز واحد (!@#$%^&*)
+                          </p>
+                        </div>
+                      </div>
+                    )}
+
                     {errors.password && (
-                      <p className="text-red-500 text-sm mt-1">{errors.password}</p>
+                      <p className="text-red-500 text-sm mt-2">{errors.password}</p>
                     )}
                   </div>
 
-                  <div>
-                    <label className="block text-sm font-bold text-gray-700 mb-2 mt-4">
+                  {/* Confirm Password Field */}
+                  <div className="mt-4">
+                    <label className="block text-sm font-bold text-gray-700 mb-2">
                       تأكيد كلمة المرور <span className="text-red-500">*</span>
                     </label>
-                    <input
-                      type="password"
-                      name="confirmPassword"
-                      value={formData.confirmPassword}
-                      onChange={handleChange}
-                      placeholder="أعد كتابة كلمة المرور"
-                      minLength={8}
-                      className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-600 ${
-                        errors.confirmPassword ? "border-red-500" : "border-gray-300"
-                      }`}
-                    />
+                    <div className="relative">
+                      <input
+                        type={showConfirmPassword ? "text" : "password"}
+                        name="confirmPassword"
+                        value={formData.confirmPassword}
+                        onChange={handleChange}
+                        placeholder="أعد كتابة كلمة المرور"
+                        minLength={8}
+                        autoComplete="new-password"
+                        className={`w-full px-3 py-2 pr-12 border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-600 ${
+                          errors.confirmPassword ? "border-red-500" : "border-gray-300"
+                        }`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                        className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500 hover:text-gray-700 transition-colors"
+                        aria-label={showConfirmPassword ? "إخفاء كلمة المرور" : "عرض كلمة المرور"}
+                      >
+                        {showConfirmPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                      </button>
+                    </div>
+
+                    {formData.confirmPassword && (
+                      <p className={`text-sm mt-2 ${
+                        formData.password === formData.confirmPassword
+                          ? "text-green-600"
+                          : "text-red-600"
+                      }`}>
+                        {formData.password === formData.confirmPassword
+                          ? "✓ كلمات المرور متطابقة"
+                          : "✗ كلمات المرور غير متطابقة"}
+                      </p>
+                    )}
+
                     {errors.confirmPassword && (
-                      <p className="text-red-500 text-sm mt-1">{errors.confirmPassword}</p>
+                      <p className="text-red-500 text-sm mt-2">{errors.confirmPassword}</p>
                     )}
                   </div>
                 </div>

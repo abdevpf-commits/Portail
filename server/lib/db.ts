@@ -40,19 +40,36 @@ function getPool(): Pool {
   return pool;
 }
 
-// Query function with error handling
+// Query function with error handling and timeout
 export async function query<T = any>(
   text: string,
   params?: (string | number | boolean | null)[]
 ): Promise<QueryResult<T>> {
   const start = Date.now();
+
   try {
-    const result = await getPool().query<T>(text, params);
+    console.log('🔄 Query starting:', { query: text.substring(0, 100) + '...', params });
+
+    // Set timeout for database query (10 seconds)
+    const timeoutPromise = new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('Database query timeout (10s)')), 10000)
+    );
+
+    const result = await Promise.race([
+      getPool().query<T>(text, params),
+      timeoutPromise
+    ]);
+
     const duration = Date.now() - start;
     console.log('✓ Query executed', { duration: `${duration}ms`, rows: result.rowCount });
     return result;
   } catch (error) {
-    console.error('❌ Database query error:', error);
+    const duration = Date.now() - start;
+    console.error('❌ Database query error:', {
+      error: error instanceof Error ? error.message : String(error),
+      duration: `${duration}ms`,
+      query: text.substring(0, 100) + '...'
+    });
     throw error;
   }
 }
