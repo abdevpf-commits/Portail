@@ -19,6 +19,34 @@ export const handleGetIdeas: RequestHandler = async (req, res) => {
 };
 
 /**
+ * Check Twilio configuration status
+ * GET /api/ideas/twilio-status
+ */
+export const handleCheckTwilioStatus: RequestHandler = async (req, res) => {
+  const accountSid = process.env.TWILIO_ACCOUNT_SID;
+  const authToken = process.env.TWILIO_AUTH_TOKEN;
+  const fromNumber = process.env.TWILIO_WHATSAPP_NUMBER;
+  const adminWhatsApp = process.env.ADMIN_WHATSAPP;
+
+  const status = {
+    configured: !!(accountSid && authToken && fromNumber && adminWhatsApp),
+    accountSid: accountSid ? `${accountSid.substring(0, 5)}...` : "Missing",
+    authToken: authToken ? "Set (hidden)" : "Missing",
+    fromNumber: fromNumber || "Missing",
+    adminWhatsApp: adminWhatsApp || "Missing",
+    issues: [] as string[],
+  };
+
+  if (!accountSid) status.issues.push("TWILIO_ACCOUNT_SID not set");
+  if (!authToken) status.issues.push("TWILIO_AUTH_TOKEN not set");
+  if (!fromNumber) status.issues.push("TWILIO_WHATSAPP_NUMBER not set");
+  if (!adminWhatsApp) status.issues.push("ADMIN_WHATSAPP not set");
+
+  console.log("📊 Twilio Status Check:", status);
+  res.json(status);
+};
+
+/**
  * Envoyer une notification WhatsApp quand une idée est soumise
  * POST /api/ideas/send-notification
  */
@@ -29,12 +57,25 @@ export const handleSendIdeaNotification: RequestHandler = async (req, res) => {
     const fromNumber = process.env.TWILIO_WHATSAPP_NUMBER;
     const adminWhatsApp = process.env.ADMIN_WHATSAPP;
 
+    console.log("🔍 Checking Twilio configuration:");
+    console.log("  - TWILIO_ACCOUNT_SID:", accountSid ? "✓ Set" : "✗ Missing");
+    console.log("  - TWILIO_AUTH_TOKEN:", authToken ? "✓ Set" : "✗ Missing");
+    console.log("  - TWILIO_WHATSAPP_NUMBER:", fromNumber ? `✓ ${fromNumber}` : "✗ Missing");
+    console.log("  - ADMIN_WHATSAPP:", adminWhatsApp ? `✓ ${adminWhatsApp}` : "✗ Missing");
+
     // Vérifier que Twilio est configuré
     if (!accountSid || !authToken || !fromNumber || !adminWhatsApp) {
-      console.warn("Twilio non configuré - notification non envoyée");
+      console.warn("❌ Twilio not configured - notification skipped");
+      console.warn("Please set environment variables:");
+      console.warn("  - TWILIO_ACCOUNT_SID");
+      console.warn("  - TWILIO_AUTH_TOKEN");
+      console.warn("  - TWILIO_WHATSAPP_NUMBER (format: whatsapp:+1234567890)");
+      console.warn("  - ADMIN_WHATSAPP (format: whatsapp:+212612989463)");
+
       return res.status(200).json({
         success: false,
-        message: "Service Twilio non disponible",
+        message: "Service Twilio non disponible - configuration manquante",
+        configured: false,
       });
     }
 
@@ -85,22 +126,26 @@ ${ideaDescription}
       console.error("❌ Twilio API Error:", {
         status: response.status,
         statusText: response.statusText,
-        body: errorText,
-        message: message.substring(0, 100),
+        to: adminWhatsApp,
+        from: fromNumber,
+        messageLength: message.length,
       });
 
       // Log more details for debugging
       try {
         const errorData = JSON.parse(errorText);
-        console.error("Twilio Error Details:", errorData);
+        console.error("Twilio Error JSON:", JSON.stringify(errorData, null, 2));
       } catch (e) {
-        console.error("Raw error response:", errorText);
+        console.error("Twilio Raw error response:", errorText.substring(0, 500));
       }
 
+      // Still return success because idea was received
       return res.status(200).json({
         success: false,
-        message: "Notification WhatsApp non envoyée (Twilio indisponible)",
-        error: "Failed to send WhatsApp message"
+        message: "Idée reçue mais notification non envoyée",
+        error: "Failed to send WhatsApp message",
+        twilioStatus: response.status,
+        twilioError: errorText.substring(0, 200),
       });
     }
 
